@@ -247,14 +247,22 @@ type FileAccess {
   ignore files applied, returning matched lines whose path matches one of the
   weeds.toml-style include globs (all files when none are given).
   """
-  search(pattern: String!, globs: [String!]! = [], multiline: Boolean! = false): [SearchHit!]! {
+  search(pattern: String!, globs: [String!]! = []): [SearchHit!]! {
     let found = searchable
-      .search(pattern: pattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, multiline: multiline, limit: fullSearchLimit)
+      .search(pattern: pattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, limit: fullSearchLimit)
       .{{filePath, lineNumber, matchedLines}}
     let hits = found.map { hit =>
       let path = hit.filePath.trimPrefix("./")
-      let text = if (!multiline and hit.matchedLines.containsMatch(`\[\.\.\. omitted [0-9]+ bytes of long line\]\n?$`)) {
-        workspace.directory("/", include: [escapeGlob(path)]).file(path).contents(offsetLines: hit.lineNumber - 1, limitLines: 1)
+      let text = if (hit.matchedLines.containsMatch(`\[\.\.\. omitted [0-9]+ bytes of long line\]\n?$`)) {
+        let failure = path + ":" + toString(hit.lineNumber) + ": could not verify truncated search match"
+        let recovered = {
+          workspace.directory("/", include: [escapeGlob(path)]).file(path).contents(offsetLines: hit.lineNumber - 1, limitLines: 1)
+        } rescue { err: Error! => raise failure + ": " + err.message }
+        # Dagger v1.0.0 can return empty contents for a line over its read limit.
+        if (recovered.trimSuffix("\n") == "") {
+          raise failure + ": reading the original line returned no text"
+        }
+        recovered
       } else {
         hit.matchedLines
       }

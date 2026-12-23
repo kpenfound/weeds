@@ -124,12 +124,14 @@ no file is read one at a time.
 ### Scanning
 
 The scanning checks (`suppressions`, `markdown`, `comments`, `go-lint`) reach
-files through the workspace, not through a copy of it. Nothing evaluates a
-whole-workspace `Directory`, nothing reads files one at a time, and no check
-walks the workspace in Dang.
+files through the workspace, not through a copy of it. No check evaluates a
+whole-workspace `Directory` or walks the workspace in Dang.
 
 - `suppressions` runs one `Workspace.search` for the eight directive patterns
-  and turns only the matched lines into findings.
+  and turns only the matched lines into findings. For a truncated match, it
+  reads the original line from that file so exceptions can be applied to each
+  directive. If the read fails or returns no text, the check fails and names
+  the file and line it could not verify.
 - `markdown` filters the shared file list that `comments` and `go-lint` also
   use down to markdown files, and adds the empty markdown files that no
   repository ignore file hides. That listing and one more step, which lists
