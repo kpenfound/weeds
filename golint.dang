@@ -257,12 +257,12 @@ type GoLintDecoded {
 # in its own order.
 let goLintDecodable(output: String!): String! {
   output
-    .replaceMatches(`"(FromLinter|Text|Filename)"(\s*:\s*)(-?[0-9][-0-9.eE+]*|true|false|null)`, "\"${1}\"${2}\"${3}\"")
-    .replaceMatches(`"(FromLinter|Text|Filename)"(\s*:\s*)([\[{])`, "\"${1}Hidden\"${2}${3}")
-    .replaceMatches(`"Pos"(\s*:\s*)([^{\s])`, "\"PosHidden\"${1}${2}")
-    .replaceMatches(`"Line"(\s*:\s*)([^0-9\s])`, "\"LineHidden\"${1}${2}")
-    .replaceMatches(`"Line"(\s*:\s*)([0-9]+)([.eE])`, "\"LineHidden\"${1}${2}${3}")
-    .replaceMatches(`(\\)(["\\])|\\([^"\\])`, "\\\\${1}${2}${3}")
+    .replaceMatches(`"(FromLinter|Text|Filename)"(\s*:\s*)(-?[0-9][-0-9.eE+]*|true|false|null)`, "\"\${1}\"\${2}\"\${3}\"")
+    .replaceMatches(`"(FromLinter|Text|Filename)"(\s*:\s*)([\[{])`, "\"\${1}Hidden\"\${2}\${3}")
+    .replaceMatches(`"Pos"(\s*:\s*)([^{\s])`, "\"PosHidden\"\${1}\${2}")
+    .replaceMatches(`"Line"(\s*:\s*)([^0-9\s])`, "\"LineHidden\"\${1}\${2}")
+    .replaceMatches(`"Line"(\s*:\s*)([0-9]+)([.eE])`, "\"LineHidden\"\${1}\${2}\${3}")
+    .replaceMatches(`(\\)(["\\])|\\([^"\\])`, "\\\\\${1}\${2}\${3}")
 }
 
 let goLintOutputIssues(text: String!): GoLintOutput! {
@@ -292,9 +292,9 @@ let goLintDecodeOutput(text: String!): GoLintDecoded! {
     } else {
       GoLintDecoded(issues: doc.Issues!)
     }
-  } rescue { err: Error => goLintDecodeFailure(err.message) }
+  } rescue { err: Error! => goLintDecodeFailure(err.message) }
   if (decoded.problem == "null") {
-    let listed = { goLintListedIssues(text); GoLintDecoded() } rescue { err: Error =>
+    let listed = { goLintListedIssues(text); GoLintDecoded() } rescue { err: Error! =>
       if (err.message.contains("missing required field")) {
         GoLintDecoded(problem: "absent")
       } else {

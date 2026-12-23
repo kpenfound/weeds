@@ -14,7 +14,8 @@ code leaving the machine. It also installs the matching agent skills from
 
 ## Install
 
-Weeds needs [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) on the
+Weeds requires the Dagger v1.0.0 CLI and engine. It also needs
+[ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) on the
 `PATH` of the machine that runs `dagger`, a laptop or a CI runner. The scanning
 checks find files with `Workspace.search`, which runs ripgrep on that machine
 and applies `.gitignore`, `.ignore`, `.rgignore`, `.git/info/exclude` and the
@@ -157,6 +158,8 @@ file is not reported, so an ignore file decides what Weeds checks. An ignore
 file is committed and shows up in review, and a committed `.ignore` or
 `.rgignore` can hide a directive from Weeds. Weeds has no rule about ignore
 files.
+
+A scan fails if its search results exceed Dagger's result-size budget.
 
 How the ignore files reach the workspace:
 

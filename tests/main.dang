@@ -176,7 +176,7 @@ type WeedsTests {
     expect(once == expected, "findings must sort by path, numeric line, rule, message; got:\n" + once)
     expect(shared.sortedFindings(unsorted) == once, "sorting the same findings twice must give identical output")
     expect(shared.sortedFindings(expected) == expected, "sorted findings must stay as they are")
-    let rejected = { shared.sortedFindings("not a finding"); "accepted" } rescue { err: Error => err.message }
+    let rejected = { shared.sortedFindings("not a finding"); "accepted" } rescue { err: Error! => err.message }
     expect(rejected.contains("not a finding line"), "a malformed line must be rejected, got: " + rejected)
 
     let inOrder = ["a", "a-b", "a/b", "b"].map { path =>
@@ -390,6 +390,13 @@ type WeedsTests {
   """
   pub suppressions: Void @check {
     runSuite("suppressions")
+    let padding = scaleRange(256).map { _ => "padding padding padding padding padding " }.join("")
+    let early = "@ts" + "-expect-error"
+    let late = "@ts" + "-ignore"
+    let tree = directory.withNewFile("long.txt", "first\n" + early + " " + padding + late + "\nlast\n")
+    let report = weeds(ws: tree.asWorkspace).suppressionsReport
+    expect(report.contains("long.txt:2: ts-expect-error:") and report.contains("long.txt:2: ts-ignore:"), "both directives on the long line must be reported, got:\n" + report)
+    null
   }
 
   """
@@ -441,7 +448,7 @@ type WeedsTests {
   pub commentLogic: Void @check {
     let shared = weeds(ws: directory.withNewFile("README.md", "x\n").asWorkspace)
 
-    let unknown = { shared.classifyComments("a.go", sgMatches([sgMatch("go-comment-made-up", 0, 0)])); "accepted" } rescue { err: Error => err.message }
+    let unknown = { shared.classifyComments("a.go", sgMatches([sgMatch("go-comment-made-up", 0, 0)])); "accepted" } rescue { err: Error! => err.message }
     expect(unknown.contains("go-comment-made-up") and unknown.contains("not registered"), "an unregistered rule id must fail loudly, got: " + unknown)
     expect(shared.classifyComments("a.go", sgMatches([sgMatch("unused-suppression", 1, 0)])) == "", "ast-grep's built-in unused-suppression must be ignored")
     expect(shared.classifyComments("a.go", "[]") == "", "a file whose comments all comply has no match and no finding")
@@ -696,7 +703,7 @@ type WeedsTests {
     ["skill-modified", ".claude/skills/no-deltas/SKILL.md", "skill-removed", ".agents/skills/unslop/extra.txt", "skill-added", ".agents/skills/no-deltas/SKILL.md"].each { part =>
       expect(failure.contains(part), "the check must report " + part + ", got: " + failure)
     }
-    let restored = edited.withChanges(broken.generate)
+    let restored = edited.withChanges(broken.generate.changeset)
     expect(restored.file(".claude/skills/no-deltas/SKILL.md").contents == skillSource("full").file("no-deltas/SKILL.md").contents, "generate must restore a hand-edited owned file")
     expect(!restored.exists(".agents/skills/unslop/extra.txt"), "generate must remove an extra file from an owned folder")
     expect(restored.exists(".agents/skills/no-deltas/SKILL.md"), "generate must restore a deleted file in an owned folder")
@@ -706,7 +713,7 @@ type WeedsTests {
     let nothing = weeds(ws: directory.withNewFile("README.md", "x\n").asWorkspace, skillSource: skillSource("full"))
     expect(checkResult(nothing.installedSkills) == "passed", "the check must pass with nothing to install")
     expect(nothing.installedSkillsReport == "no findings", "nothing to install must report no findings")
-    let refused = { nothing.generate.addedPaths.join(","); "generated" } rescue { err: Error => err.message }
+    let refused = { nothing.generate.changeset.addedPaths.join(","); "generated" } rescue { err: Error! => err.message }
     expect(refused.contains("nowhere to install skills"), "generate must fail where the check passes, got: " + refused)
 
     let conflict = weeds(ws: directory.withNewFile("AGENTS.md", "x\n").withNewFile(".agents/skills/unslop/SKILL.md", "mine\n").asWorkspace, skillSource: skillSource("full"))
@@ -751,7 +758,7 @@ type WeedsTests {
     let tree = directory
       .withNewFile("go.mod", "module example.com/broken\n\ngo 1.22\n")
       .withNewFile("broken.go", "package broken\n\nfunc Value() int {\n\treturn missing\n}\n")
-    let outcome = { weeds(ws: tree.asWorkspace).goLintReport } rescue { err: Error => err.message }
+    let outcome = { weeds(ws: tree.asWorkspace).goLintReport } rescue { err: Error! => err.message }
     expect(outcome.contains("go-lint: golangci-lint could not build module . (the workspace root)"), "a build failure must raise naming the module, got: " + outcome)
     expect(outcome.contains("undefined: missing"), "the build error must be shown, got: " + outcome)
     null
@@ -875,7 +882,7 @@ type WeedsTests {
     let tree = directory.withNewFile("a.go", lintWorkspaceSource).withNewFile("svc/api/a.go", lintWorkspaceSource)
     let subject = weeds(ws: tree.asWorkspace)
     let failures = cases.map { c =>
-      let got = { subject.goLintReportFromResult(c.module, c.status, c.stdout, c.stderr) } rescue { err: Error => lintFailed(lintPlain(err.message)) }
+      let got = { subject.goLintReportFromResult(c.module, c.status, c.stdout, c.stderr) } rescue { err: Error! => lintFailed(lintPlain(err.message)) }
       if (got == c.want) { "" } else { "FAIL " + c.name + ":\n  expected: " + c.want + "\n  actual:   " + got }
     }.filter { verdict => verdict != "" }
     if (!failures.isEmpty) {
@@ -945,7 +952,7 @@ type WeedsTests {
     ["SKILL.md", "helper.ts", "extra.md"].each { name =>
       expect(installed.contains(".agents/skills/no-deltas/" + name), "installed-skills must report the hand edit to " + name + ", got:\n" + installed)
     }
-    let changes = subject.generate
+    let changes = subject.generate.changeset
     let restored = weeds(ws: tree.withChanges(changes).asWorkspace, skillSource: source)
     expect(restored.installedSkillsReport == "no findings", "generate must restore every owned folder, got:\n" + restored.installedSkillsReport)
     (scans + [section("go-lint", checkResult(subject.goLint)), installed, section("generate", describeChanges(changes))]).join("\n\n")
@@ -1029,7 +1036,7 @@ type WeedsTests {
     (
       [section("files seen", scanned.join("\n")), section("go-lint modules", subject.goLintModules.join("\n"))]
       + scans
-      + [installer, section("generate", describeChanges(subject.generate)), section("go-lint upload beyond the scan list", extras.join("\n"))]
+      + [installer, section("generate", describeChanges(subject.generate.changeset)), section("go-lint upload beyond the scan list", extras.join("\n"))]
     ).join("\n\n")
   }
 
@@ -1068,7 +1075,7 @@ type WeedsTests {
 
   let attempt(suite: String!, caseDir: Directory!): Outcome! {
     { Outcome(failed: false, text: reportFor(suite, caseDir, materialize(caseDir))) } rescue {
-      err: Error => Outcome(failed: true, text: err.message)
+      err: Error! => Outcome(failed: true, text: err.message)
     }
   }
 
@@ -1101,7 +1108,7 @@ type WeedsTests {
       "markdown" => subject.markdownReport
       "comments" => subject.commentsReport
       "golint" => subject.goLintReport
-      "generate" => describeChanges(subject.generate)
+      "generate" => describeChanges(subject.generate.changeset)
       "consumer" => consumerReport(caseDir, workspace)
       "ignore-files" => ignoreFilesReport(caseDir, workspace)
       "installed-skills" => {

@@ -113,6 +113,10 @@ type Upload {
 # ignores the multiline flag still matches the start of every line.
 let listingPattern = "(?s-u:\\A.)"
 
+# The largest GraphQL Int avoids the default result cap. Dagger's byte
+# budget still fails the search before it could return a partial scan.
+let fullSearchLimit = 2147483647
+
 # The files of a listing search's results: relative to the workspace root,
 # sorted, each once. The same file may come back in several results (a backend
 # that reports one result per line) and with or without a leading "./". One
@@ -245,10 +249,16 @@ type FileAccess {
   """
   search(pattern: String!, globs: [String!]! = [], multiline: Boolean! = false): [SearchHit!]! {
     let found = searchable
-      .search(pattern: pattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, multiline: multiline)
+      .search(pattern: pattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, multiline: multiline, limit: fullSearchLimit)
       .{{filePath, lineNumber, matchedLines}}
     let hits = found.map { hit =>
-      SearchHit(path: hit.filePath.trimPrefix("./"), line: hit.lineNumber, text: hit.matchedLines.trimSuffix("\n"))
+      let path = hit.filePath.trimPrefix("./")
+      let text = if (!multiline and hit.matchedLines.containsMatch(`\[\.\.\. omitted [0-9]+ bytes of long line\]\n?$`)) {
+        workspace.directory("/", include: [escapeGlob(path)]).file(path).contents(offsetLines: hit.lineNumber - 1, limitLines: 1)
+      } else {
+        hit.matchedLines
+      }
+      SearchHit(path: path, line: hit.lineNumber, text: text.trimSuffix("\n"))
     }
     if (globs.isEmpty) {
       hits
@@ -267,7 +277,7 @@ type FileAccess {
   """
   listed: [String!]! {
     let found = searchable
-      .search(pattern: listingPattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, multiline: true, filesOnly: true)
+      .search(pattern: listingPattern, paths: ["/"], globs: skipGlobs, skipIgnored: true, multiline: true, filesOnly: true, limit: fullSearchLimit)
       .{{filePath}}
     listingPaths(found.map { hit => hit.filePath })
   }
