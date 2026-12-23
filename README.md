@@ -14,7 +14,8 @@ code leaving the machine. It also installs the matching agent skills from
 
 ## Install
 
-Weeds needs [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) on the
+Weeds requires the Dagger v1.0.0 CLI and engine. It also needs
+[ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) on the
 `PATH` of the machine that runs `dagger`, a laptop or a CI runner. The scanning
 checks find files with `Workspace.search`, which runs ripgrep on that machine
 and applies `.gitignore`, `.ignore`, `.rgignore`, `.git/info/exclude` and the
@@ -123,12 +124,14 @@ no file is read one at a time.
 ### Scanning
 
 The scanning checks (`suppressions`, `markdown`, `comments`, `go-lint`) reach
-files through the workspace, not through a copy of it. Nothing evaluates a
-whole-workspace `Directory`, nothing reads files one at a time, and no check
-walks the workspace in Dang.
+files through the workspace, not through a copy of it. No check evaluates a
+whole-workspace `Directory` or walks the workspace in Dang.
 
 - `suppressions` runs one `Workspace.search` for the eight directive patterns
-  and turns only the matched lines into findings.
+  and turns only the matched lines into findings. For a truncated match, it
+  reads the original line from that file so exceptions can be applied to each
+  directive. If the read fails or returns no text, the check fails and names
+  the file and line it could not verify.
 - `markdown` filters the shared file list that `comments` and `go-lint` also
   use down to markdown files, and adds the empty markdown files that no
   repository ignore file hides. That listing and one more step, which lists
@@ -157,6 +160,8 @@ file is not reported, so an ignore file decides what Weeds checks. An ignore
 file is committed and shows up in review, and a committed `.ignore` or
 `.rgignore` can hide a directive from Weeds. Weeds has no rule about ignore
 files.
+
+A scan fails if its search results exceed Dagger's result-size budget.
 
 How the ignore files reach the workspace:
 

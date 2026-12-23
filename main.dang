@@ -127,7 +127,7 @@ type Weeds {
   submatch counts, for weeds-tests: "ok" or the failure message.
   """
   pub ripgrepGuard(submatchCounts: [Int!]!): String! {
-    { requireRipgrep(submatchCounts); "ok" } rescue { err: Error => err.message }
+    { requireRipgrep(submatchCounts); "ok" } rescue { err: Error! => err.message }
   }
 
   """

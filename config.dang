@@ -310,7 +310,7 @@ let readBaselineEntry(doc: TomlDoc!, path: String!, label: String!, line: Int!):
 }
 
 let parseSettings(text: String!): Settings! {
-  let raw = TOML.decode(text) rescue { err: Error => raise invalidPrefix + "\n- not valid TOML: " + err.message }
+  let raw = TOML.decode(text) rescue { err: Error! => raise invalidPrefix + "\n- not valid TOML: " + err.message }
   let doc = readDoc(JSON.encode(raw))
   let problems = unknownKeyProblems(doc, "", topKeys, "")
 
